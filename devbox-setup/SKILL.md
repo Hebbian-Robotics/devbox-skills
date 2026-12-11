@@ -465,7 +465,7 @@ set — install those per person or per project so they don't leak onto teammate
 | `<NODE>` unreachable | Tailscale app not running or logged out on your laptop |
 | ssh hangs on a login.tailscale.com URL | ACL `check` re-auth — open it; fix permanently via `accept` |
 | mosh: "UDP port 60001 not reachable" | You're bypassing the tailnet (public IPs need open UDP; tailnet needs none) |
-| mosh: "needs a UTF-8 native locale" | Your laptop's LANG (e.g. `en_SG.UTF-8`) isn't generated on the VM — cloud images only ship en_US. Fix: `ssh <NODE> 'sudo locale-gen <your LANG> && sudo update-locale'` |
+| Mosh says it needs a UTF-8 locale | The remote host may lack the locale forwarded by your client. See [Mosh locale errors](#mosh-locale-errors). |
 | Selection disappears on mouse-up inside tmux | tmux captured the drag. In Ghostty, Shift-drag for terminal-native selection and set `mouse-shift-capture = never` locally. Alternatively, temporarily run `tmux set -g mouse off` and restore it with `tmux set -g mouse on` |
 | Copy/paste dead | **First: are you on mosh?** OSC 52 never traverses stock mosh — switch to an ssh tab or copy with terminal-native selection (Shift-drag in Ghostty). On ssh: confirm local Ghostty has `clipboard-write = allow`, detach/reattach tmux, verify the `Ms=` line, then run the hop-isolation test below |
 | App says "copied" inside tmux, clipboard empty (works outside tmux, over ssh) | Raw OSC 52 apps need `set -g set-clipboard on`; DCS-wrapping apps (AI agent CLIs) need `set -g allow-passthrough on` — set both |
@@ -474,6 +474,25 @@ set — install those per person or per project so they don't leak onto teammate
 | Laggy typing | `tailscale ping <NODE>` — "via DERP" means relayed; direct paths usually return once both ends have real connectivity |
 | Everything down (Tailscale outage) | GCP: `gcloud compute ssh <VM> --zone <ZONE> --tunnel-through-iap` · AWS: `aws ssm start-session --target <INSTANCE_ID>` |
 | VM stopped | Start it via your cloud CLI/console — with a pinned IP nothing else changes |
+
+### Mosh locale errors
+
+If Mosh reports a missing locale and then says it did not find the server
+startup message, check the remote host's available locales with
+`ssh <NODE> 'locale -a'`. The server can be installed and still exit before
+sending that message.
+
+If the host lists `C.utf8`, use its built-in UTF-8 locale for this Mosh session.
+This works without sudo. Adjust the server executable path if yours differs.
+
+```sh
+mosh --server='env LC_ALL=C.UTF-8 /usr/bin/mosh-server' <NODE>
+```
+
+For a persistent fix on Debian or Ubuntu, enable the client's locale in
+`/etc/locale.gen`, run `sudo locale-gen`, and check the result with
+`locale -a`. For example, a client using `LANG=en_SG.UTF-8` needs the line
+`en_SG.UTF-8 UTF-8` enabled. The system default locale can stay as configured.
 
 ### Clipboard hop-isolation test (run over ssh, not mosh)
 
